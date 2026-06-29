@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EcoScore IA — Calculateur d'Impact Carbone</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0a0f1e;
+    --surface: #111827;
+    --surface2: #1a2332;
+    --border: #1f2d42;
+    --text: #e8edf5;
+    --muted: #64748b;
+    --accent: #00d4a0;
+    --accent2: #3b82f6;
+    --accent3: #f59e0b;
+    --score-a: #00d4a0;
+    --score-b: #4ade80;
+    --score-c: #a3e635;
+    --score-d: #facc15;
+    --score-e: #fb923c;
+    --score-f: #f87171;
+    --score-g: #ef4444;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* HERO */
+  .hero {
+    position: relative;
+    text-align: center;
+    padding: 56px 24px 40px;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: '';
+    position: absolute;
+    top: -80px; left: 50%;
+    transform: translateX(-50%);
+    width: 600px; height: 300px;
+    background: radial-gradient(ellipse, rgba(0,212,160,0.15) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .hero-badge {
+    display: inline-block;
+    background: rgba(0,212,160,0.12);
+    border: 1px solid rgba(0,212,160,0.3);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    border-radius: 20px;
+    margin-bottom: 20px;
+  }
+
+  .hero h1 {
+    font-size: clamp(28px, 5vw, 48px);
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: 14px;
+    background: linear-gradient(135deg, #ffffff 0%, #00d4a0 60%, #3b82f6 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero p {
+    color: var(--muted);
+    font-size: 15px;
+    max-width: 560px;
+    margin: 0 auto;
+    line-height: 1.6;
+  }
+
+  /* LAYOUT */
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 20px 60px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  @media (max-width: 768px) {
+    .container { grid-template-columns: 1fr; }
+  }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+  }
+
+  .card-title {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-title .step {
+    width: 22px; height: 22px;
+    background: rgba(0,212,160,0.15);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    color: var(--accent);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  /* FORM */
+  .field { margin-bottom: 16px; }
+  
+  label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+
+  input[type="number"], select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+  }
+
+  input[type="number"]:focus, select:focus {
+    border-color: var(--accent);
+  }
+
+  select option { background: #1a2332; }
+
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+
+  .toggle-label { font-size: 13px; color: var(--text); }
+
+  .toggle {
+    position: relative;
+    width: 40px; height: 22px;
+    flex-shrink: 0;
+  }
+
+  .toggle input { opacity: 0; width: 0; height: 0; }
+
+  .slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: var(--border);
+    border-radius: 11px;
+    transition: 0.3s;
+  }
+
+  .slider::before {
+    content: '';
+    position: absolute;
+    width: 16px; height: 16px;
+    left: 3px; top: 3px;
+    background: white;
+    border-radius: 50%;
+    transition: 0.3s;
+  }
+
+  input:checked + .slider { background: var(--accent); }
+  input:checked + .slider::before { transform: translateX(18px); }
+
+  .rag-fields { display: none; margin-top: 12px; }
+  .rag-fields.visible { display: block; }
+
+  /* DIVIDER */
+  .section-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 18px 0;
+  }
+
+  /* RESULTS PANEL */
+  .results-panel {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    position: sticky;
+    top: 20px;
+  }
+
+  @media (max-width: 768px) {
+    .results-panel {
+      grid-column: 1;
+      grid-row: auto;
+      position: static;
+    }
+  }
+
+  /* SCORE DISPLAY */
+  .score-main {
+    text-align: center;
+    padding: 28px 20px 20px;
+    position: relative;
+  }
+
+  .score-ring {
+    width: 120px; height: 120px;
+    margin: 0 auto 16px;
+    position: relative;
+  }
+
+  .score-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+
+  .score-ring .ring-bg {
+    fill: none;
+    stroke: var(--border);
+    stroke-width: 8;
+  }
+
+  .score-ring .ring-fill {
+    fill: none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-dasharray: 283;
+    stroke-dashoffset: 283;
+    transition: stroke-dashoffset 1s ease, stroke 0.5s;
+  }
+
+  .score-letter-wrap {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+
+  .score-letter {
+    font-size: 42px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--accent);
+    transition: color 0.5s;
+  }
+
+  .score-sub {
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-top: 2px;
+  }
+
+  /* KPI GRID */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 0 4px 4px;
+  }
+
+  .kpi {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 12px;
+    text-align: center;
+  }
+
+  .kpi-icon { font-size: 20px; margin-bottom: 4px; }
+
+  .kpi-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.2;
+  }
+
+  .kpi-range {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .kpi-label {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+  }
+
+  /* EQUIVALENCES */
+  .equiv-list { padding: 4px; }
+
+  .equiv-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .equiv-item:last-child { border-bottom: none; }
+  .equiv-emoji { font-size: 24px; flex-shrink: 0; }
+
+  .equiv-text {
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .equiv-text strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  /* SCORE SCALE */
+  .score-scale {
+    display: flex;
+    gap: 4px;
+    margin: 16px 4px 4px;
+  }
+
+  .scale-item {
+    flex: 1;
+    text-align: center;
+    padding: 6px 2px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: default;
+    transition: transform 0.2s;
+    opacity: 0.45;
+  }
+
+  .scale-item.active {
+    opacity: 1;
+    transform: scale(1.12);
+    box-shadow: 0 0 12px currentColor;
+  }
+
+  .scale-item.A { background: rgba(0,212,160,0.2); color: var(--score-a); }
+  .scale-item.B { background: rgba(74,222,128,0.2); color: var(--score-b); }
+  .scale-item.C { background: rgba(163,230,53,0.2); color: var(--score-c); }
+  .scale-item.D { background: rgba(250,204,21,0.2); color: var(--score-d); }
+  .scale-item.E { background: rgba(251,146,60,0.2); color: var(--score-e); }
+  .scale-item.F { background: rgba(248,113,113,0.2); color: var(--score-f); }
+  .scale-item.G { background: rgba(239,68,68,0.2); color: var(--score-g); }
+
+  /* CTA */
+  .calc-btn {
+    width: calc(100% - 8px);
+    margin: 16px 4px 4px;
+    padding: 14px;
+    background: linear-gradient(135deg, var(--accent), #00a87e);
+    border: none;
+    border-radius: 10px;
+    color: #0a0f1e;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+  }
+
+  .calc-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .calc-btn:active { transform: translateY(0); }
+
+  /* TOOLTIP hints */
+  .hint {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  /* Full width card */
+  .full-width { grid-column: 1 / -1; }
+
+  .method-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 4px;
+  }
+
+  @media (max-width: 500px) { .method-grid { grid-template-columns: 1fr; } }
+
+  .method-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  .method-item strong { color: var(--text); display: block; margin-bottom: 4px; }
+
+  /* CREDITS */
+  .credits {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 20px;
+    border-top: 1px solid var(--border);
+    margin-top: 10px;
+  }
+
+  /* Pulse animation for updated values */
+  @keyframes pulse-glow {
+    0% { box-shadow: 0 0 0 0 rgba(0,212,160,0.4); }
+    70% { box-shadow: 0 0 0 8px rgba(0,212,160,0); }
+    100% { box-shadow: 0 0 0 0 rgba(0,212,160,0); }
+  }
+
+  .kpi.updated { animation: pulse-glow 0.6s ease; }
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-badge">🌿 AI Builders — EcoScore IA</div>
+  <h1>Calculateur d'Impact<br>Carbone de vos Projets IA</h1>
+  <p>Estimez l'empreinte environnementale de votre solution IA dès la phase de cadrage, avant même la conception technique.</p>
+</div>
+
+<div class="container">
+
+  <!-- COL 1: FORM -->
+  <!-- SECTION 1: Volume -->
+  <div class="card">
+    <div class="card-title"><span class="step">1</span> Volume d'utilisation</div>
+
+    <div class="field">
+      <label>Nombre d'utilisateurs</label>
+      <input type="number" id="n_users" value="100" min="1">
+    </div>
+    <div class="field">
+      <label>Conversations par an, par utilisateur</label>
+      <input type="number" id="n_conv" value="228" min="1">
+      <div class="hint">Ex : 228 ≈ environ 1 conversation par jour ouvré</div>
+    </div>
+    <div class="field">
+      <label>Messages par conversation</label>
+      <input type="number" id="n_msgs" value="5" min="1">
+    </div>
+  </div>
+
+  <!-- COL 2: RESULTS (sticky) -->
+  <div class="card results-panel" id="results-panel">
+    <div class="card-title">📊 Résultats estimés</div>
+
+    <div class="score-main">
+      <div class="score-ring">
+        <svg viewBox="0 0 100 100">
+          <circle class="ring-bg" cx="50" cy="50" r="45"/>
+          <circle class="ring-fill" id="ring-fill" cx="50" cy="50" r="45"/>
+        </svg>
+        <div class="score-letter-wrap">
+          <div class="score-letter" id="score-letter">–</div>
+          <div class="score-sub">EcoScore</div>
+        </div>
+      </div>
+
+      <div class="score-scale">
+        <div class="scale-item A" id="sc-A">A</div>
+        <div class="scale-item B" id="sc-B">B</div>
+        <div class="scale-item C" id="sc-C">C</div>
+        <div class="scale-item D" id="sc-D">D</div>
+        <div class="scale-item E" id="sc-E">E</div>
+        <div class="scale-item F" id="sc-F">F</div>
+        <div class="scale-item G" id="sc-G">G</div>
+      </div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <div class="kpi-grid">
+      <div class="kpi" id="kpi-kwh">
+        <div class="kpi-icon">⚡</div>
+        <div class="kpi-value" id="val-kwh">–</div>
+        <div class="kpi-range" id="range-kwh"></div>
+        <div class="kpi-label">kWh / an</div>
+      </div>
+      <div class="kpi" id="kpi-co2">
+        <div class="kpi-icon">🌍</div>
+        <div class="kpi-value" id="val-co2">–</div>
+        <div class="kpi-range" id="range-co2"></div>
+        <div class="kpi-label">tCO₂e / an</div>
+      </div>
+      <div class="kpi" id="kpi-water">
+        <div class="kpi-icon">💧</div>
+        <div class="kpi-value" id="val-water">–</div>
+        <div class="kpi-range" id="range-water"></div>
+        <div class="kpi-label">Litres eau / an</div>
+      </div>
+      <div class="kpi" id="kpi-req">
+        <div class="kpi-icon">🔄</div>
+        <div class="kpi-value" id="val-req">–</div>
+        <div class="kpi-label">Requêtes / an</div>
+      </div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <div class="equiv-list" id="equiv-list">
+      <div class="equiv-item">
+        <div class="equiv-emoji">🇫🇷</div>
+        <div class="equiv-text">Renseignez les paramètres et cliquez sur <strong>Calculer</strong> pour obtenir vos résultats.</div>
+      </div>
+    </div>
+
+    <button class="calc-btn" onclick="calculate()">🌿 Calculer l'EcoScore</button>
+  </div>
+
+  <!-- SECTION 2: Interactions -->
+  <div class="card">
+    <div class="card-title"><span class="step">2</span> Taille des interactions</div>
+
+    <div class="field">
+      <label>Taille des requêtes utilisateur</label>
+      <select id="req_size">
+        <option value="20">Petite (~20 tokens)</option>
+        <option value="50" selected>Moyenne (~50 tokens)</option>
+        <option value="100">Grande (~100 tokens)</option>
+        <option value="300">Très Grande (~300 tokens)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Taille des réponses du LLM</label>
+      <select id="resp_size">
+        <option value="100">Petite (~100 tokens)</option>
+        <option value="300" selected>Moyenne (~300 tokens)</option>
+        <option value="750">Grande (~750 tokens)</option>
+        <option value="1000">Très Grande (~1000 tokens)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Taille du prompt système</label>
+      <select id="sys_size">
+        <option value="0">Aucun</option>
+        <option value="100">Petit (~100 tokens)</option>
+        <option value="300" selected>Moyen (~300 tokens)</option>
+        <option value="500">Grand (~500 tokens)</option>
+        <option value="750">Très Grand (~750 tokens)</option>
+      </select>
+    </div>
+    <div class="field">
+      <div class="toggle-row">
+        <span class="toggle-label">Historique des messages activé</span>
+        <label class="toggle">
+          <input type="checkbox" id="history" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <div class="card-title"><span class="step">3</span> Système RAG</div>
+
+    <div class="field">
+      <div class="toggle-row">
+        <span class="toggle-label">Utilisation d'un RAG</span>
+        <label class="toggle">
+          <input type="checkbox" id="use_rag" onchange="toggleRag()">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="rag-fields" id="rag-fields">
+      <div class="field">
+        <label>Nombre de documents</label>
+        <input type="number" id="rag_docs" value="1000" min="0">
+      </div>
+      <div class="field">
+        <label>Pages par document</label>
+        <input type="number" id="rag_pages" value="10" min="1">
+      </div>
+      <div class="field">
+        <label>Documents mis à jour par mois</label>
+        <input type="number" id="rag_refresh" value="100" min="0">
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION 4 & 5: Model + Infra -->
+  <div class="card">
+    <div class="card-title"><span class="step">4</span> Modèle & Entraînement</div>
+
+    <div class="field">
+      <label>Modèle d'IA utilisé</label>
+      <select id="model">
+        <option value="SLM">SLM (1 à 10B) — générique</option>
+        <option value="LLM">LLM (10 à 100B) — générique</option>
+        <option value="VLLM">Très grand LLM (>100B) — générique</option>
+        <optgroup label="─ Modèles légers ─">
+          <option value="Llama 3.2 1B">Llama 3.2 1B</option>
+          <option value="Ministral 3B">Ministral 3B</option>
+          <option value="Llama 3.2 3B">Llama 3.2 3B</option>
+          <option value="Ministral 8B">Ministral 8B</option>
+          <option value="Llama 3.1 8B">Llama 3.1 8B</option>
+          <option value="Gemini 1.5 Flash">Gemini 1.5 Flash</option>
+          <option value="GPT-4o mini">GPT-4o mini</option>
+          <option value="Mistral Small">Mistral Small</option>
+          <option value="Gemini 2.5 Flash">Gemini 2.5 Flash</option>
+          <option value="GPT 5 mini">GPT 5 mini</option>
+          <option value="Claude Sonnet 4.0">Claude Sonnet 4.0</option>
+        </optgroup>
+        <optgroup label="─ Modèles moyens ─">
+          <option value="Mixtral 8x7B">Mixtral 8x7B</option>
+          <option value="Llama 3.1 70B">Llama 3.1 70B</option>
+          <option value="Command R+">Command R+</option>
+          <option value="Claude 3 Haiku">Claude 3 Haiku</option>
+          <option value="GPT-4o" selected>GPT-4o</option>
+          <option value="Claude 3.5 Sonnet">Claude 3.5 Sonnet</option>
+          <option value="Gemini 1.5 Pro">Gemini 1.5 Pro</option>
+          <option value="Mistral Large 2">Mistral Large 2</option>
+          <option value="Gemini 2.5 Pro">Gemini 2.5 Pro</option>
+          <option value="GPT 5">GPT 5</option>
+        </optgroup>
+        <optgroup label="─ Grands modèles ─">
+          <option value="Llama 3.1 405B">Llama 3.1 405B</option>
+          <option value="GPT-4 Turbo">GPT-4 Turbo</option>
+          <option value="GPT-4">GPT-4</option>
+        </optgroup>
+      </select>
+    </div>
+
+    <div class="field">
+      <div class="toggle-row">
+        <span class="toggle-label">Fine-tuning du modèle</span>
+        <label class="toggle">
+          <input type="checkbox" id="use_ft" onchange="toggleFT()">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="rag-fields" id="ft-fields">
+      <div class="field">
+        <label>Nombre d'exemples d'entraînement</label>
+        <select id="ft_examples">
+          <option value="50">Petit (50 ex.)</option>
+          <option value="500">Moyen (500 ex.)</option>
+          <option value="2000" selected>Grand (2 000 ex.)</option>
+          <option value="8000">Très Grand (8 000 ex.)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Complexité du cas d'usage (epochs)</label>
+        <select id="ft_complexity">
+          <option value="1">Faible (1 epoch)</option>
+          <option value="3" selected>Moyen (3 epochs)</option>
+          <option value="5">Élevé (5 epochs)</option>
+          <option value="7">Très élevé (7 epochs)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <div class="card-title"><span class="step">5</span> Infrastructure</div>
+
+    <div class="field">
+      <label>Localisation du datacenter</label>
+      <select id="datacenter">
+        <option value="France">🇫🇷 France (105 gCO₂e/kWh, PUE 1.36)</option>
+        <option value="Suède">🇸🇪 Suède (47 gCO₂e/kWh, PUE 1.37)</option>
+        <option value="Allemagne">🇩🇪 Allemagne (615 gCO₂e/kWh, PUE 1.56)</option>
+        <option value="Irlande">🇮🇪 Irlande (617 gCO₂e/kWh, PUE 1.20)</option>
+        <option value="Pologne">🇵🇱 Pologne (635 gCO₂e/kWh, PUE 1.50)</option>
+        <option value="Etats Unis">🇺🇸 États-Unis (368 gCO₂e/kWh, PUE 1.43)</option>
+        <option value="Canada">🇨🇦 Canada (69 gCO₂e/kWh, PUE 1.31)</option>
+        <option value="Chine">🇨🇳 Chine (534 gCO₂e/kWh, PUE 1.60)</option>
+        <option value="Japon">🇯🇵 Japon (516 gCO₂e/kWh, PUE 1.62)</option>
+      </select>
+    </div>
+  </div>
+
+</div>
+
+<div class="credits">
+  Basé sur la méthodologie EcoScore d'<strong>AI Builders</strong> — Données de référence juin 2025.<br>
+  Les résultats sont des estimations d'ordre de grandeur, non des mesures précises.
+</div>
+
+<script>
+// ─── DATA TABLES ───────────────────────────────────────────────
+const DATACENTERS = {
+  'France':    { carbon: 105, pue: 1.36, wif: 3.674 },
+  'Suède':     { carbon: 47,  pue: 1.37, wif: 6.032 },
+  'Allemagne': { carbon: 615, pue: 1.56, wif: 1.947 },
+  'Irlande':   { carbon: 617, pue: 1.20, wif: 1.477 },
+  'Pologne':   { carbon: 635, pue: 1.50, wif: 2.514 },
+  'Etats Unis':{ carbon: 368, pue: 1.43, wif: 3.132 },
+  'Canada':    { carbon: 69,  pue: 1.31, wif: 8.166 },
+  'Chine':     { carbon: 534, pue: 1.60, wif: 6.006 },
+  'Japon':     { carbon: 516, pue: 1.62, wif: 2.306 },
+};
+
+// kWh per 100K tokens: [decode_min, decode_max, encode_min, encode_max, ft_fwd_min, ft_fwd_max, ft_bwd_min, ft_bwd_max]
+const MODELS = {
+  'SLM':               [0.15,   1.0,    0.0015,  0.010,   0.15,   1.0,   0.30,  2.0],
+  'LLM':               [1.0,    10.0,   0.010,   0.10,    1.0,    10.0,  2.0,   20.0],
+  'VLLM':              [10.0,   150.0,  0.10,    1.50,    10.0,   150.0, 20.0,  300.0],
+  'Llama 3.2 1B':      [0.2092, 0.3487, 0.00209, 0.00349, 0.2092, 0.3487, 0.4185, 0.6975],
+  'Ministral 3B':      [0.2303, 0.3837, 0.00230, 0.00384, 0.2303, 0.3837, 0.4605, 0.7675],
+  'Llama 3.2 3B':      [0.2303, 0.3837, 0.00230, 0.00384, 0.2303, 0.3837, 0.4605, 0.7675],
+  'Ministral 8B':      [0.2828, 0.4713, 0.00283, 0.00471, 0.2828, 0.4713, 0.5655, 0.9425],
+  'Llama 3.1 8B':      [0.2828, 0.4713, 0.00283, 0.00471, 0.2828, 0.4713, 0.5655, 0.9425],
+  'Gemini 1.5 Flash':  [0.3142, 0.5237, 0.00314, 0.00524, 0.3142, 0.5237, 0.6285, 1.0475],
+  'GPT-4o mini':       [0.3142, 0.5237, 0.00314, 0.00524, 0.3142, 0.5237, 0.6285, 1.0475],
+  'Mistral Small':     [0.3345, 0.5575, 0.00335, 0.00558, 0.3345, 0.5575, 0.6690, 1.115],
+  'Gemini 2.5 Flash':  [0.1248, 0.1950, 0.00125, 0.00195, 0.1248, 0.1950, 0.2496, 0.390],
+  'GPT 5 mini':        [0.01215,0.02025,0.000122,0.000203,0.01215,0.02025,0.02430,0.04050],
+  'Claude Sonnet 4.0': [0.1215, 0.2025, 0.00122, 0.00203, 0.1215, 0.2025, 0.2430, 0.4050],
+  'Mixtral 8x7B':      [0.690,  1.150,  0.00690, 0.01150, 0.690,  1.150,  1.380,  2.300],
+  'Llama 3.1 70B':     [0.9375, 1.5625, 0.00938, 0.01563, 0.9375, 1.5625, 1.875,  3.125],
+  'Command R+':        [1.290,  2.150,  0.01290, 0.02150, 1.290,  2.150,  2.580,  4.300],
+  'Claude 3 Haiku':    [4.1475, 6.9125, 0.04148, 0.06913, 4.1475, 6.9125, 8.295,  13.825],
+  'GPT-4o':            [6.585,  10.975, 0.06585, 0.10975, 6.585,  10.975, 13.170, 21.950],
+  'Claude 3.5 Sonnet': [6.585,  10.975, 0.06585, 0.10975, 6.585,  10.975, 13.170, 21.950],
+  'Gemini 1.5 Pro':    [6.585,  10.975, 0.06585, 0.10975, 6.585,  10.975, 13.170, 21.950],
+  'Mistral Large 2':   [6.585,  10.975, 0.06585, 0.10975, 6.585,  10.975, 13.170, 21.950],
+  'Gemini 2.5 Pro':    [1.3275, 2.2125, 0.01328, 0.02213, 1.3275, 2.2125, 2.655,  4.425],
+  'GPT 5':             [0.1088, 0.1813, 0.00109, 0.00181, 0.1088, 0.1813, 0.2175, 0.3625],
+  'Llama 3.1 405B':    [17.850, 29.750, 0.17850, 0.29750, 17.850, 29.750, 35.700, 59.50],
+  'GPT-4 Turbo':       [21.675, 36.125, 0.21675, 0.36125, 21.675, 36.125, 43.350, 72.25],
+  'GPT-4':             [90.00,  150.00, 0.90000, 1.50000, 90.00,  150.00, 180.00, 300.0],
+};
+
+// Score thresholds (tCO2e)
+const SCORES = [
+  { grade: 'A', max: 1 },
+  { grade: 'B', max: 5 },
+  { grade: 'C', max: 25 },
+  { grade: 'D', max: 100 },
+  { grade: 'E', max: 500 },
+  { grade: 'F', max: 1000 },
+  { grade: 'G', max: Infinity },
+];
+
+const SCORE_COLORS = { A: '#00d4a0', B: '#4ade80', C: '#a3e635', D: '#facc15', E: '#fb923c', F: '#f87171', G: '#ef4444' };
+
+const FRENCH = { kwh: 2223, co2: 9, water: 54000 };
+const PARIS_NY = 1.7; // tCO2e per round trip
+const STREAMING_KWH = 0.5822; // kWh per hour streaming (rough est)
+const TOKENS_PER_PAGE = 750;
+const N_CHUNKS = 3; // chunks retrieved per RAG call
+const CHUNK_SIZE = 750;
+
+// ─── UI TOGGLES ───────────────────────────────────────────────
+function toggleRag() {
+  document.getElementById('rag-fields').classList.toggle('visible', document.getElementById('use_rag').checked);
+}
+
+function toggleFT() {
+  document.getElementById('ft-fields').classList.toggle('visible', document.getElementById('use_ft').checked);
+}
+
+// ─── HELPERS ───────────────────────────────────────────────────
+function fmtNum(n, decimals = 2) {
+  if (n === 0) return '0';
+  if (n < 0.01) return n.toExponential(2);
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+  if (n >= 1e3) return n.toLocaleString('fr-FR', { maximumFractionDigits: 0 });
+  return n.toLocaleString('fr-FR', { maximumFractionDigits: decimals });
+}
+
+function getScore(co2_tonne_max) {
+  for (const s of SCORES) {
+    if (co2_tonne_max < s.max) return s.grade;
+  }
+  return 'G';
+}
+
+// ─── MAIN CALCULATION ─────────────────────────────────────────
+function calculate() {
+  // Inputs
+  const n_users    = +document.getElementById('n_users').value || 1;
+  const n_conv     = +document.getElementById('n_conv').value || 1;
+  const n_msgs     = +document.getElementById('n_msgs').value || 1;
+  const req_tok    = +document.getElementById('req_size').value;
+  const resp_tok   = +document.getElementById('resp_size').value;
+  const sys_tok    = +document.getElementById('sys_size').value;
+  const history    = document.getElementById('history').checked;
+  const use_rag    = document.getElementById('use_rag').checked;
+  const rag_docs   = +document.getElementById('rag_docs').value || 0;
+  const rag_pages  = +document.getElementById('rag_pages').value || 0;
+  const rag_ref    = +document.getElementById('rag_refresh').value || 0;
+  const modelKey   = document.getElementById('model').value;
+  const use_ft     = document.getElementById('use_ft').checked;
+  const ft_ex      = +document.getElementById('ft_examples').value;
+  const ft_ep      = +document.getElementById('ft_complexity').value;
+  const dc         = DATACENTERS[document.getElementById('datacenter').value];
+
+  const m = MODELS[modelKey] || MODELS['GPT-4o'];
+  const [dec_min, dec_max, enc_min, enc_max, fwd_min, fwd_max, bwd_min, bwd_max] = m;
+
+  // Total requests per year
+  const n_requests = n_users * n_conv * n_msgs;
+
+  // Tokens per interaction
+  // If history on: system prompt counted once, user+resp grow with n_msgs
+  // Simplified: tokens_per_request = req + resp + sys (+ cumul history)
+  const history_factor = history ? (n_msgs + 1) / 2 : 1; // avg messages in context
+  const tokens_req  = (req_tok * history_factor + sys_tok) * n_requests;
+  const tokens_resp = resp_tok * n_requests;
+
+  // RAG tokens added per request (build: vectorize entire corpus)
+  // BUILD RAG
+  const rag_n_tokens_build_min = use_rag ? rag_docs * rag_pages * TOKENS_PER_PAGE : 0;
+  const rag_kwh_build_min = rag_n_tokens_build_min * 1.5e-6;
+  const rag_kwh_build_max = rag_n_tokens_build_min * 1.0e-5;
+
+  // RUN RAG extra tokens per request
+  const rag_tokens_per_req = use_rag ? N_CHUNKS * CHUNK_SIZE : 0;
+  const tokens_req_with_rag = tokens_req + rag_tokens_per_req * n_requests;
+
+  // RUN RAG refresh
+  const rag_new_chunks_year = use_rag ? rag_ref * 12 * rag_pages * (TOKENS_PER_PAGE / CHUNK_SIZE) : 0;
+  const rag_kwh_run_min = rag_new_chunks_year * 1.5e-6;
+  const rag_kwh_run_max = rag_new_chunks_year * 1.0e-5;
+
+  // RUN energy (kWh)
+  const kwh_enc_min = tokens_req_with_rag * enc_min / 1e5;
+  const kwh_enc_max = tokens_req_with_rag * enc_max / 1e5;
+  const kwh_dec_min = tokens_resp * dec_min / 1e5;
+  const kwh_dec_max = tokens_resp * dec_max / 1e5;
+
+  // BUILD fine-tuning
+  let ft_kwh_min = 0, ft_kwh_max = 0;
+  if (use_ft) {
+    const ft_in  = ft_ex * ft_ep * req_tok;
+    const ft_out = ft_ex * ft_ep * resp_tok;
+    ft_kwh_min = (ft_in * fwd_min + ft_out * fwd_min + ft_out * bwd_min) / 1e5;
+    ft_kwh_max = (ft_in * fwd_max + ft_out * fwd_max + ft_out * bwd_max) / 1e5;
+  }
+
+  // Total kWh (with PUE + material overhead 1.25–1.5x)
+  const MAT_MIN = 1.25, MAT_MAX = 1.5;
+  const run_kwh_min = (kwh_enc_min + kwh_dec_min + rag_kwh_run_min) * dc.pue * MAT_MIN;
+  const run_kwh_max = (kwh_enc_max + kwh_dec_max + rag_kwh_run_max) * dc.pue * MAT_MAX;
+  const build_kwh_min = (rag_kwh_build_min + ft_kwh_min) * dc.pue * MAT_MIN;
+  const build_kwh_max = (rag_kwh_build_max + ft_kwh_max) * dc.pue * MAT_MAX;
+
+  const total_kwh_min = run_kwh_min + build_kwh_min;
+  const total_kwh_max = run_kwh_max + build_kwh_max;
+
+  // CO2e (tCO2e)
+  const co2_min = total_kwh_min * dc.carbon / 1e6; // gCO2e → tCO2e
+  const co2_max = total_kwh_max * dc.carbon / 1e6;
+
+  // Water (L)
+  const water_min = total_kwh_min * dc.wif;
+  const water_max = total_kwh_max * dc.wif;
+
+  // Score based on max scenario
+  const grade = getScore(co2_max);
+
+  // Display
+  renderResults({
+    grade,
+    kwh_min: total_kwh_min, kwh_max: total_kwh_max,
+    co2_min, co2_max,
+    water_min, water_max,
+    n_requests,
+    tokens_req: tokens_req + rag_tokens_per_req * n_requests,
+    tokens_resp,
+  });
+}
+
+function renderResults(r) {
+  const { grade, kwh_min, kwh_max, co2_min, co2_max, water_min, water_max, n_requests } = r;
+
+  // Score ring
+  const gradeOrder = ['A','B','C','D','E','F','G'];
+  const gradeIdx   = gradeOrder.indexOf(grade);
+  const pct        = (gradeIdx + 1) / 7;
+  const offset     = 283 * (1 - pct);
+  const fill = document.getElementById('ring-fill');
+  fill.style.strokeDashoffset = offset;
+  fill.style.stroke = SCORE_COLORS[grade];
+
+  document.getElementById('score-letter').textContent = grade;
+  document.getElementById('score-letter').style.color = SCORE_COLORS[grade];
+
+  // Highlight scale
+  gradeOrder.forEach(g => {
+    document.getElementById('sc-' + g).classList.toggle('active', g === grade);
+  });
+
+  // KPIs
+  document.getElementById('val-kwh').textContent = fmtNum((kwh_min + kwh_max) / 2, 0);
+  document.getElementById('range-kwh').textContent = fmtNum(kwh_min, 0) + ' – ' + fmtNum(kwh_max, 0);
+  document.getElementById('val-co2').textContent = fmtNum((co2_min + co2_max) / 2, 3);
+  document.getElementById('range-co2').textContent = fmtNum(co2_min, 3) + ' – ' + fmtNum(co2_max, 3);
+  document.getElementById('val-water').textContent = fmtNum((water_min + water_max) / 2, 0);
+  document.getElementById('range-water').textContent = fmtNum(water_min, 0) + ' – ' + fmtNum(water_max, 0);
+  document.getElementById('val-req').textContent = fmtNum(n_requests, 0);
+
+  // Pulse animation
+  ['kpi-kwh','kpi-co2','kpi-water','kpi-req'].forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.remove('updated');
+    void el.offsetWidth;
+    el.classList.add('updated');
+  });
+
+  // Equivalences
+  const kwh_avg = (kwh_min + kwh_max) / 2;
+  const co2_avg_t = (co2_min + co2_max) / 2;
+  const water_avg = (water_min + water_max) / 2;
+  const french_kwh_ratio = (kwh_avg / FRENCH.kwh).toFixed(2);
+  const french_co2_ratio = (co2_avg_t / FRENCH.co2).toFixed(2);
+  const french_water_ratio = (water_avg / FRENCH.water).toFixed(2);
+  const flights = (co2_avg_t / PARIS_NY).toFixed(1);
+  const streaming_h = (kwh_avg / (STREAMING_KWH / 1000)).toFixed(0);
+
+  document.getElementById('equiv-list').innerHTML = `
+    <div class="equiv-item">
+      <div class="equiv-emoji">⚡</div>
+      <div class="equiv-text">Représente <strong>${french_kwh_ratio}×</strong> la consommation électrique annuelle d'un Français (fourchette : ${fmtNum(kwh_min,0)} – ${fmtNum(kwh_max,0)} kWh)</div>
+    </div>
+    <div class="equiv-item">
+      <div class="equiv-emoji">✈️</div>
+      <div class="equiv-text">Équivaut à <strong>${flights} vols</strong> aller-retour Paris – New York en termes d'empreinte carbone</div>
+    </div>
+    <div class="equiv-item">
+      <div class="equiv-emoji">💧</div>
+      <div class="equiv-text"><strong>${french_water_ratio}×</strong> la consommation annuelle d'eau potable d'un Français (soit ${fmtNum(water_avg,0)} litres)</div>
+    </div>
+    <div class="equiv-item">
+      <div class="equiv-emoji">📺</div>
+      <div class="equiv-text">Équivalent à <strong>${Number(streaming_h).toLocaleString('fr-FR')} heures</strong> de streaming vidéo HD</div>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>
